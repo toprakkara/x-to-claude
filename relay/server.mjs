@@ -7,7 +7,7 @@
 //   POST /new-session {tweet}      opens a new Claude Desktop session for the post
 //   GET  /claude-login             state of the Claude CLI login
 //   POST /claude-login             starts the Claude CLI login (opens the sign-in page in the browser)
-//   GET  /openbot/agents           OpenBot agents with Local scripts on, and the OpenBot logo ({enabled: false} when off)
+//   GET  /openbot/agents           OpenBot agents with Local scripts on ({enabled: false} when off)
 //   POST /openbot/send {agentId, tweet}  sends the post to that OpenBot agent's chat (see openbot.mjs)
 // Every request needs X-Relay-Token. Origin, if present, must be chrome-extension://; Host must be 127.0.0.1 or localhost
 // (this guards against DNS rebinding). No CORS headers are sent, so web pages can't read responses.
@@ -282,8 +282,7 @@ export function createRelay({
       if (req.method === 'GET' && pathname === '/openbot/agents') {
         if (!openbot) return send(res, 200, { enabled: false, agents: [] });
         try {
-          const [agents, icon] = await Promise.all([openbot.agents(), openbot.icon()]);
-          return send(res, 200, { enabled: true, agents, icon });
+          return send(res, 200, { enabled: true, agents: await openbot.agents() });
         } catch (e) {
           // The menu shows the reason in its OpenBot section; the Claude Code part still works.
           if (!(e instanceof OpenBotError)) throw e;

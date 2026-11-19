@@ -5,12 +5,11 @@
   const ICON =
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
     '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>';
-  // The button icon in OpenBot mode until the relay has sent the OpenBot logo: two eyes, like OpenBot's.
+  // The icon in OpenBot mode, on the button and next to each agent: two eyes, like OpenBot's.
   const OPENBOT_ICON =
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">' +
     '<rect x="3" y="4" width="18" height="16" rx="5"/><circle cx="9" cy="12" r="1.6" fill="currentColor"/><circle cx="15" cy="12" r="1.6" fill="currentColor"/></svg>';
   const ENTRYPOINTS = { cli: 'Terminal', 'claude-desktop': 'Desktop', 'claude-vscode': 'VS Code' };
-  const pngDataUrl = (s) => (typeof s === 'string' && s.length < 50_000 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(s) ? s : null);
 
   // ---- relay calls (through the service worker) ----
 
@@ -23,19 +22,17 @@
   }
 
   // ---- target: Claude Code or OpenBot ----
-  // Kept in chrome.storage, so every tab and every button's icon follow the switch. The OpenBot logo is kept there too,
-  // so the buttons can show it before a menu has opened.
+  // Kept in chrome.storage, so every tab and every button's icon follow the switch.
   let mode = 'claude';
-  let logo = null;
   const store = chrome.storage?.local;
-  store?.get(['x2cMode', 'x2cOpenbotLogo']).then(apply, () => {});
+  store?.get(['x2cMode']).then(apply, () => {});
+  store?.remove?.('x2cOpenbotLogo').catch(() => {}); // left by earlier versions, which showed the OpenBot app's logo
   chrome.storage?.onChanged?.addListener((changes, area) => {
     if (area === 'local') apply(Object.fromEntries(Object.entries(changes).map(([k, c]) => [k, c.newValue])));
   });
 
   function apply(values) {
     if ('x2cMode' in values) mode = values.x2cMode === 'openbot' ? 'openbot' : 'claude';
-    if ('x2cOpenbotLogo' in values) logo = pngDataUrl(values.x2cOpenbotLogo);
     document.querySelectorAll('.x2c-btn').forEach(paintButton);
   }
 
@@ -45,12 +42,7 @@
   }
 
   function paintButton(btn) {
-    if (mode === 'openbot' && logo) {
-      const img = document.createElement('img');
-      img.src = logo;
-      img.alt = '';
-      btn.replaceChildren(img);
-    } else btn.innerHTML = mode === 'openbot' ? OPENBOT_ICON : ICON;
+    btn.innerHTML = mode === 'openbot' ? OPENBOT_ICON : ICON;
     const saved = btn.dataset.state === 'saved' ? 'In the archive' : 'Save to the archive';
     const target = mode === 'openbot' ? 'an OpenBot agent' : 'a Claude Code session';
     btn.title = `${saved} — right-click: send to ${target}`;
@@ -90,7 +82,8 @@
       .row { display: flex; align-items: baseline; gap: 8px; }
       .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
       .badge { font-size: 12px; color: var(--dim); border: 1px solid var(--line); border-radius: 9999px; padding: 0 8px; flex: none; }
-      .logo { width: 20px; height: 20px; border-radius: 6px; flex: none; align-self: center; }
+      .logo { display: inline-flex; width: 20px; height: 20px; flex: none; align-self: center; color: #d97757; }
+      .logo svg { width: 100%; height: 100%; }
       .switch { display: flex; gap: 4px; margin: 8px 12px; padding: 3px; border-radius: 9999px; background: var(--hover); }
       .seg { all: unset; flex: 1; text-align: center; padding: 6px 0; border-radius: 9999px; font-weight: 700; font-size: 14px; color: var(--dim); cursor: pointer; }
       .seg[aria-pressed="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
@@ -250,20 +243,17 @@
     toast(`Sent → ${agent.name}; it answers in its OpenBot chat`);
   }
 
-  // The agents with Local scripts on. Without any, the menu shows why. With the OpenBot logo from the relay, each
-  // agent gets the logo; otherwise an "OpenBot" badge.
+  // The agents with Local scripts on, each with the OpenBot icon, and a badge for those on a server. Without any, the
+  // menu shows why.
   function openBotItems(data, tweet) {
-    const icon = pngDataUrl(data.icon);
     const items = data.agents.map((a) => {
       const b = el('button', 'item');
       b.setAttribute('role', 'menuitem');
       const row = el('div', 'row');
-      if (icon) {
-        const img = el('img', 'logo');
-        img.src = icon;
-        img.alt = '';
-        row.append(img, el('span', 'name', a.name));
-      } else row.append(el('span', 'name', a.name), el('span', 'badge', 'OpenBot'));
+      const icon = el('span', 'logo');
+      icon.innerHTML = OPENBOT_ICON;
+      row.append(icon, el('span', 'name', a.name));
+      if (a.where) row.append(el('span', 'badge', a.where)); // an agent on a server
       b.append(row);
       b.addEventListener('click', () => sendOpenBot(a, tweet));
       return b;
@@ -390,7 +380,6 @@
     // Without the OpenBot target the menu is the Claude Code one, with no switch, and the buttons go back to its icon.
     const obOn = !!(openbot?.ok && openbot.data?.enabled);
     if (!obOn && mode === 'openbot') remember({ x2cMode: 'claude' });
-    if (obOn && pngDataUrl(openbot.data.icon) !== logo) remember({ x2cOpenbotLogo: pngDataUrl(openbot.data.icon) });
 
     let loginExpired = false;
     const render = ({ focusSwitch = false } = {}) => {
