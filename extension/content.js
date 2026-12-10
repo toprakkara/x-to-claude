@@ -457,8 +457,14 @@
 
   function inject(article) {
     if (article.querySelector(':scope .x2c-wrap')) return;
-    const bookmark = article.querySelector('[data-testid="bookmark"], [data-testid="removeBookmark"]');
-    const group = bookmark?.closest('[role="group"]') ?? article.querySelector('[role="group"]');
+    const bookmark = article.querySelector(
+      '[data-engagement-action="bookmark"], [data-testid="bookmark"], [data-testid="removeBookmark"]',
+    );
+    // Not just any role="group": a video's seek bar is one too.
+    const group =
+      bookmark?.closest('[role="group"]') ??
+      article.querySelector('[role="group"]:has([data-engagement-action])') ??
+      article.querySelector('[role="group"]');
     if (!group) return; // the action bar isn't drawn yet; the next scan tries again
 
     const wrap = el('div', 'x2c-wrap');
@@ -494,9 +500,16 @@
   }
 
   let scheduled = false;
+  // A post is an <article> with an action bar (X's current markup) or data-testid="tweet" (the older one).
+  // A quoted post is an <article> too, inside its post's, and gets no button of its own.
+  function isPost(article) {
+    if (article.parentElement?.closest('article')) return false;
+    return article.matches('[data-testid="tweet"]') || !!article.querySelector('[data-engagement-action]');
+  }
+
   function scan() {
     scheduled = false;
-    document.querySelectorAll('article[data-testid="tweet"]').forEach(inject);
+    for (const article of document.querySelectorAll('article')) if (isPost(article)) inject(article);
   }
   new MutationObserver(() => {
     if (!scheduled) {

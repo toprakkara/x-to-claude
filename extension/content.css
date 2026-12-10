@@ -1,4 +1,4 @@
-/* The button in the action bar, sized like X's own icon buttons. */
+/* The button in the action bar, sized like X's own icon buttons (36px since its late-2026 redesign). */
 .x2c-wrap {
   display: flex;
   align-items: center;
@@ -10,8 +10,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34.75px;
-  height: 34.75px;
+  width: 36px;
+  height: 36px;
   border-radius: 9999px;
   color: rgb(113, 118, 123);
   cursor: pointer;
